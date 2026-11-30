@@ -135,7 +135,7 @@ jobs:
       - name: Save tested guard image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: docker save "guard:$GITHUB_SHA" -o "$RUNNER_TEMP/guard.tar"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: tested-guard-image
