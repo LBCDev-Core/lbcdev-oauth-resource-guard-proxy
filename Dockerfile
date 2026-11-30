@@ -1,7 +1,7 @@
 # Base fijada por versión Y por digest: el tag puede moverse, el digest no.
 # Dependabot propone las actualizaciones (ver .github/dependabot.yml); a mano:
 #   docker buildx imagetools inspect python:3.12.16-slim-trixie   (línea "Digest:")
-FROM python:3.12.16-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+FROM python:3.15.1-slim-trixie@sha256:533b0b2f9b5d46fd097091cf826f27902f1d6c3bca714b6dc74551356aa97a51
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
