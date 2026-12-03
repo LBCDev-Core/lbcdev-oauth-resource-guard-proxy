@@ -40,8 +40,9 @@ correr en el mismo servidor — normalmente, una por recurso.
 | Cualquier otro fallo | `401`, nunca `500` |
 
 Los tokens que emite `lbcdev-oauth-server` ya cumplen todo esto (RS256, `kid`, `exp`, `iss`, `aud`).
-Qué no hace el guard: no comprueba `scope`, y reenvía la cabecera `Authorization` del cliente al
-upstream salvo que `UPSTREAM_EXTRA_HEADERS` la sobrescriba.
+El guard valida el bearer del cliente y retira su cabecera `Authorization` antes de reenviar
+la petición. Si el upstream requiere su propia cabecera `Authorization`, configúrala mediante
+`UPSTREAM_EXTRA_HEADERS` o su alternativa de archivo. El guard no comprueba `scope`.
 
 ## Variables de entorno
 
@@ -53,10 +54,21 @@ upstream salvo que `UPSTREAM_EXTRA_HEADERS` la sobrescriba.
 | `RESOURCE_PATH` | no | `/sse` — ruta pública en la que escucha el proxy. Por defecto `/mcp` (ver "Ruta pública" más abajo) |
 | `UPSTREAM_HOST_HEADER` | no | `127.0.0.1:8000` — fuerza la cabecera `Host` hacia el upstream, necesario si este valida por `Host` (protección anti DNS-rebinding) |
 | `UPSTREAM_EXTRA_HEADERS` | no | Cabeceras fijas a inyectar/sobreescribir hacia el upstream, una por línea (`Cabecera:valor`). Sobreescribe cualquier cabecera entrante con el mismo nombre — útil para upstreams que exigen credenciales propias además del JWT que ya valida `guard` |
+| `UPSTREAM_CONNECT_TIMEOUT` | no | Segundos para conectar al upstream. Por defecto `5` |
+| `UPSTREAM_WRITE_TIMEOUT` | no | Segundos de espera por operación de escritura al upstream. Por defecto `30` |
+| `UPSTREAM_POOL_TIMEOUT` | no | Segundos de espera para obtener una conexión del pool. Por defecto `5` |
+| `UPSTREAM_READ_TIMEOUT` | no | Segundos de espera por operación de lectura del upstream. Por defecto `0` (sin límite, permite SSE con pausas largas) |
+| `MAX_REQUEST_BODY_BYTES` | no | Máximo de bytes del cuerpo entrante. Por defecto `10485760` (10 MiB) |
+
+Los timeouts admiten segundos fraccionarios positivos. Solo el de lectura admite `0`.
+Un timeout antes de iniciar la respuesta devuelve `504`. Si vence durante el streaming,
+se interrumpe la respuesta en curso. El límite de cuerpo debe ser un entero positivo y
+se comprueba tanto con `Content-Length` como durante la lectura. Si se supera, el proxy
+responde `413` sin enviar la petición al upstream.
 
 ### Cabeceras privadas desde archivo
 
-Alternativa a `UPSTREAM_EXTRA_HEADERS`: definir `UPSTREAM_EXTRA_HEADERS_FILE=/run/secrets/upstream_headers` y montar un archivo de solo lectura, legible por UID 10001. Contenido ASCII, una cabecera por línea, máximo 8 KiB. No incluir valores reales en Git ni variables de entorno. El archivo se lee al arrancar; para rotarlo, sustituirlo de forma segura y recrear el contenedor. Las dos fuentes son mutuamente excluyentes. Archivo ausente, vacío, inválido, cabeceras duplicadas o de transporte prohibidas impiden arrancar sin mostrar los valores. Se conserva el comportamiento anterior cuando no se define la opción.
+Alternativa a `UPSTREAM_EXTRA_HEADERS`: definir `UPSTREAM_EXTRA_HEADERS_FILE=/run/secrets/upstream_headers` y montar un archivo de solo lectura, legible por UID 10001. Contenido ASCII, una cabecera por línea, máximo 8 KiB. No incluir valores reales en Git ni variables de entorno. El archivo se lee al arrancar; para rotarlo, sustituirlo de forma segura y recrear el contenedor. Las dos fuentes son mutuamente excluyentes. Archivo ausente, vacío, inválido, cabeceras duplicadas o de transporte prohibidas impiden arrancar sin mostrar los valores.
 
 ## Endpoints
 
