@@ -52,6 +52,11 @@ def load_app(monkeypatch):
         monkeypatch.delenv("UPSTREAM_HOST_HEADER", raising=False)
         monkeypatch.delenv("UPSTREAM_EXTRA_HEADERS", raising=False)
         monkeypatch.delenv("UPSTREAM_EXTRA_HEADERS_FILE", raising=False)
+        for key in (
+            "UPSTREAM_CONNECT_TIMEOUT", "UPSTREAM_WRITE_TIMEOUT", "UPSTREAM_POOL_TIMEOUT",
+            "UPSTREAM_READ_TIMEOUT", "MAX_REQUEST_BODY_BYTES",
+        ):
+            monkeypatch.delenv(key, raising=False)
         if resource_path is None:
             monkeypatch.delenv("RESOURCE_PATH", raising=False)
         else:
@@ -83,7 +88,9 @@ def load_app(monkeypatch):
                 seen.append(request)
                 return httpx.Response(status, headers=headers, stream=_Body())
 
-        monkeypatch.setattr(main, "_client", httpx.AsyncClient(transport=_Upstream()))
+        monkeypatch.setattr(
+            main, "_client", httpx.AsyncClient(transport=_Upstream(), timeout=main._client.timeout)
+        )
         return main, seen
 
     return _load

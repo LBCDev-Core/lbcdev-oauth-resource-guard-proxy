@@ -13,7 +13,7 @@ def test_request_headers_reach_upstream_without_extras(load_app, token):
     assert resp.status_code == 200
     sent = seen[0].headers
     assert sent["x-custom"] == "abc"
-    assert sent["authorization"] == f"Bearer {token}"
+    assert "authorization" not in sent
     # Sin UPSTREAM_HOST_HEADER, el Host es el del upstream, no el del cliente.
     assert sent["host"] == "upstream.test:8000"
 
@@ -85,13 +85,14 @@ def test_host_and_extra_headers_together(load_app, token):
 
 def test_file_headers_override_client(load_app, token, tmp_path):
     path = tmp_path / "headers"
-    path.write_text("X-Internal: fixture\n")
+    path.write_text("X-Internal: fixture\nAuthorization: Bearer upstream-token\n")
     main, seen = load_app(env={"UPSTREAM_EXTRA_HEADERS_FILE": str(path)})
     client = TestClient(main.app)
     assert client.post("/mcp", headers={"X-Internal": "spoof"}).status_code == 401
     assert not seen
     assert client.post("/mcp", headers={**auth(token), "x-internal": "spoof"}).status_code == 200
     assert seen[0].headers.get_list("x-internal") == ["fixture"]
+    assert seen[0].headers.get_list("authorization") == ["Bearer upstream-token"]
 
 
 def test_file_invalid_fails_closed(load_app, tmp_path):
