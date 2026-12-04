@@ -13,7 +13,7 @@ def test_request_headers_reach_upstream_without_extras(load_app, token):
     assert resp.status_code == 200
     sent = seen[0].headers
     assert sent["x-custom"] == "abc"
-    assert "authorization" not in sent
+    assert sent.get_list("authorization") == [f"Bearer {token}"]
     # Sin UPSTREAM_HOST_HEADER, el Host es el del upstream, no el del cliente.
     assert sent["host"] == "upstream.test:8000"
 

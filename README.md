@@ -40,9 +40,10 @@ correr en el mismo servidor — normalmente, una por recurso.
 | Cualquier otro fallo | `401`, nunca `500` |
 
 Los tokens que emite `lbcdev-oauth-server` ya cumplen todo esto (RS256, `kid`, `exp`, `iss`, `aud`).
-El guard valida el bearer del cliente y retira su cabecera `Authorization` antes de reenviar
-la petición. Si el upstream requiere su propia cabecera `Authorization`, configúrala mediante
-`UPSTREAM_EXTRA_HEADERS` o su alternativa de archivo. El guard no comprueba `scope`.
+Tras validar el token del cliente, el guard reenvía su cabecera `Authorization` intacta al
+upstream. Esto permite que servicios como `rabbitmq-mcp` validen el mismo token. Si el upstream
+requiere otra `Authorization`, puedes sobrescribirla con `UPSTREAM_EXTRA_HEADERS` o
+`UPSTREAM_EXTRA_HEADERS_FILE`. El guard no comprueba `scope`.
 
 ## Variables de entorno
 
