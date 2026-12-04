@@ -156,8 +156,7 @@ async def _read_request_body(request: Request) -> bytes:
 async def mcp_proxy(request: Request, claims=Depends(verify_token)):
     body = await _read_request_body(request)
     forward_headers = {
-        k: v for k, v in request.headers.items()
-        if k.lower() not in HOP_BY_HOP and k.lower() != "authorization"
+        k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP
     }
     if UPSTREAM_HOST_HEADER:
         forward_headers["host"] = UPSTREAM_HOST_HEADER
