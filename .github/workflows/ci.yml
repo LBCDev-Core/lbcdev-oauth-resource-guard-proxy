@@ -27,6 +27,9 @@ jobs:
 
   # requirements.txt (bloqueado) tiene que seguir siendo coherente con requirements.in. Se comparan
   # nombre==versión y no los hashes: PyPI puede añadir ruedas a una versión ya publicada.
+  # Se parte de una copia del lock actual: pip-compile conserva sus versiones y solo cambia lo que
+  # el .in exija. Así el job falla por incoherencia, no porque haya salido una versión nueva
+  # (las subidas las propone Dependabot y las vulnerabilidades las vigila el job audit).
   lock:
     runs-on: ubuntu-latest
     steps:
@@ -39,6 +42,7 @@ jobs:
         run: |
           pins() { grep -E '^[A-Za-z0-9_.-]+(\[[a-z,]+\])?==' "$1" | sed 's/ .*//' | sort; }
           for f in requirements requirements-dev; do
+            cp "$f.txt" "/tmp/$f.txt"
             pip-compile -q --generate-hashes --no-strip-extras --no-header --annotation-style=line \
               --output-file="/tmp/$f.txt" "$f.in"
             if ! diff <(pins "$f.txt") <(pins "/tmp/$f.txt"); then
