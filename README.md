@@ -272,7 +272,7 @@ Las versiones están **fijadas con hashes** en `requirements.txt` y `requirement
 `requirements.in` y `requirements-dev.in`. No se editan a mano. Para actualizar (con Docker, mismo Python que la imagen):
 
 ```bash
-docker run --rm -v "$PWD":/w -w /w python:3.12-slim bash -c '
+docker run --rm -v "$PWD":/w -w /w python:3.15-slim bash -c '
   pip install -q pip-tools==7.7.0
   pip-compile --upgrade --generate-hashes --no-strip-extras --no-header --annotation-style=line -o requirements.txt requirements.in
   pip-compile --generate-hashes --no-strip-extras --no-header --annotation-style=line -o requirements-dev.txt requirements-dev.in'
