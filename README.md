@@ -110,14 +110,19 @@ A tener en cuenta:
 
 ## Despliegue de una instancia nueva (proteger un recurso adicional)
 
-Mismo servidor, misma imagen ya construida — solo hace falta un stack nuevo
-con variables distintas. No requiere clonar el repo de nuevo si ya está
-presente en el servidor.
+La imagen no se construye en el servidor: se usa la publicada en GHCR, fijada
+por digest (ver "Publicación reproducible en GHCR" y
+[`docs/despliegue-y-rollback.md`](docs/despliegue-y-rollback.md)). Solo hace
+falta un stack nuevo con variables distintas. No requiere clonar el repo.
+
+El servicio `guard` del ejemplo es el mínimo; añade además el perfil
+endurecido de "Compose de referencia" en `docs/despliegue-y-rollback.md`
+(`user`, `read_only`, `cap_drop`, límites de memoria, CPU y procesos).
 
 ```yaml
 services:
   guard:
-    image: resource-guard:latest
+    image: ghcr.io/lbcdev-core/lbcdev-oauth-resource-guard-proxy@sha256:DIGEST
     restart: unless-stopped
     ports:
       - "127.0.0.1:PUERTO_LIBRE:8000"
@@ -140,57 +145,33 @@ Luego, vhost Nginx del recurso apuntando al proxy en vez de al MCP directo.
 
 ## Despliegue en un servidor nuevo, desde cero
 
-### 1. Acceso de lectura al repo (deploy key)
+No hace falta clonar el repo ni construir la imagen en el servidor: el repo es
+público y la imagen la publica el CI en GHCR. Lo que corre es exactamente lo que
+probó el CI. El procedimiento completo (digest, perfil endurecido, verificación
+y rollback) está en [`docs/despliegue-y-rollback.md`](docs/despliegue-y-rollback.md).
 
-Si el repo es privado, usa una deploy key propia, de solo lectura — no
-reutilices tu clave personal ni un token de acceso personal.
+### 1. Obtener la imagen
 
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_resource-guard -C "deploy-key-<nombre-del-servidor>" -N ""
-cat ~/.ssh/id_ed25519_resource-guard.pub
-```
-
-Cópiala en GitHub → este repo → **Settings → Deploy keys → Add deploy key**
-→ deja **"Allow write access" desmarcado**.
+Usa la imagen publicada por digest (el digest sale del resumen del run de CI en
+`main`; ver "Publicación reproducible en GHCR"):
 
 ```bash
-cat >> ~/.ssh/config << 'EOF'
-
-Host github-resource-guard
-    HostName github.com
-    User git
-    IdentityFile ~/.ssh/id_ed25519_resource-guard
-    IdentitiesOnly yes
-EOF
-chmod 600 ~/.ssh/config
+docker pull ghcr.io/lbcdev-core/lbcdev-oauth-resource-guard-proxy@sha256:DIGEST
 ```
 
-Verifica antes de clonar:
-```bash
-ssh -T git@github-resource-guard
-```
+Si el paquete es privado, el host necesita sesión en GHCR con un token con
+`read:packages`. La antigua deploy key de solo lectura para clonar el repo ya no
+aplica.
 
-Clona:
-```bash
-git clone git@github-resource-guard:<owner>/<repo>.git resource-guard
-cd resource-guard
-```
+Una sola imagen sirve para todas las instancias/recursos que quieras proteger
+en ese servidor.
 
-### 2. Construir la imagen
+### 2. Desplegar la primera instancia
 
-```bash
-docker build -t resource-guard:latest .
-```
+Ver plantilla de compose en "Despliegue de una instancia nueva" arriba, con el
+perfil endurecido de `docs/despliegue-y-rollback.md`.
 
-Una sola imagen sirve para todas las instancias/recursos que quieras
-proteger en ese servidor — no se reconstruye por cada recurso, solo cuando
-cambia el código.
-
-### 3. Desplegar la primera instancia
-
-Ver plantilla de compose en "Despliegue de una instancia nueva" arriba.
-
-### 4. Vhost Nginx real, plantilla probada (streaming + anti DNS-rebinding)
+### 3. Vhost Nginx real, plantilla probada (streaming + anti DNS-rebinding)
 
 ```nginx
 server {
@@ -240,7 +221,7 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d TU-DOMINIO
 ```
 
-### 5. Verificar
+### 4. Verificar
 
 ```bash
 # (sustituye /mcp por tu RESOURCE_PATH si la has cambiado)
@@ -253,18 +234,10 @@ curl -si --max-time 5 https://TU-DOMINIO/mcp -H "Authorization: Bearer TOKEN"
 
 ## Actualizar el código en un despliegue existente
 
-El código se reconstruye **una vez**; luego hay que redesplegar **cada**
-stack que use esta imagen — actualizar uno no actualiza los demás
-automáticamente.
-
-```bash
-cd resource-guard   # el clon en el servidor, no el repo de trabajo local
-git pull
-docker build -t resource-guard:latest .
-```
-Luego, en tu herramienta de gestión de contenedores (p. ej. Portainer): por
-cada stack afectado, redeploy sin volver a hacer pull de imagen — la imagen
-es local.
+No se construye la imagen en el servidor. Cada versión nueva se publica en GHCR
+al fusionar en `main`; luego hay que redesplegar **cada** stack que use la
+imagen: actualizar uno no actualiza los demás. Pasos, etiqueta de vuelta atrás,
+verificación y rollback: [`docs/despliegue-y-rollback.md`](docs/despliegue-y-rollback.md).
 
 ## Dependencias
 
@@ -301,4 +274,15 @@ Ver [`docs/despliegue-y-rollback.md`](docs/despliegue-y-rollback.md).
 
 ## Publicación reproducible en GHCR
 
-Los pushes a main publican la imagen exacta probada por CI después de superar tests, lock, audit y docker. El job publish tiene permiso packages:write; los demás conservan contents:read. La imagen se transfiere como artefacto temporal de un día y se publica en ghcr.io/lbcdev-core/lbcdev-oauth-resource-guard-proxy con etiqueta sha-COMMIT. Usar el digest del resumen de CI en el Compose de cada instancia. No se publica latest ni se redespliegan servicios automáticamente. Las instancias con resource-guard:latest local usan esa misma imagen publicada, etiquetada en el host y recreada instancia por instancia (ver docs/despliegue-y-rollback.md).
+- Los pushes a `main` publican la imagen exacta probada por CI, después de
+  superar tests, lock, audit y docker.
+- El job `publish` tiene permiso `packages:write`; los demás conservan
+  `contents:read`.
+- La imagen se transfiere como artefacto temporal de un día y se publica en
+  `ghcr.io/lbcdev-core/lbcdev-oauth-resource-guard-proxy` con etiqueta
+  `sha-COMMIT`.
+- Usa el digest del resumen de CI en el Compose de cada instancia.
+- No se publica `latest` ni se redespliegan servicios automáticamente.
+- Las instancias con `resource-guard:latest` local usan esa misma imagen
+  publicada, etiquetada en el host y recreada instancia por instancia (ver
+  [`docs/despliegue-y-rollback.md`](docs/despliegue-y-rollback.md)).
