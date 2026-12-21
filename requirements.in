@@ -2,5 +2,5 @@
 # NO editarlo a mano; regenerarlo con el procedimiento de README.md ("Dependencias").
 fastapi>=0.168.0,<1
 uvicorn[standard]>=0.56.0,<1
-authlib>=1.9.10,<2
+authlib>=1.9.12,<2
 httpx>=0.28,<1
